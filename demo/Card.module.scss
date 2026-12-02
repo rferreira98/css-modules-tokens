@@ -1,0 +1,12 @@
+// .line-comment should never show up
+.card {
+  padding: 8px;
+
+  .title {
+    font-weight: 600;
+  }
+
+  &.active {
+    outline: 1px solid blue;
+  }
+}
