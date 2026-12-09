@@ -2,7 +2,7 @@
   "name": "css-modules-tokens",
   "displayName": "CSS Modules & Tokens",
   "description": "Go to definition and autocomplete for CSS Modules classes, plus CSS variable completion and hover with light/dark theme values.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "rferreira98",
   "license": "MIT",
   "icon": "images/icon.png",
@@ -52,7 +52,9 @@
       "properties": {
         "cssModulesTokens.variableFiles": {
           "type": "array",
-          "items": { "type": "string" },
+          "items": {
+            "type": "string"
+          },
           "default": [],
           "description": "Extra stylesheets to read CSS variables from (paths relative to the workspace folder). Workspace stylesheets and package stylesheets imported from source files are found automatically."
         }
