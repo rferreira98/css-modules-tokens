@@ -47,6 +47,19 @@ npm run compile
 
 Press F5 to launch an Extension Development Host on the `demo/` workspace. Run `npm run package` to build a `.vsix`.
 
+## Releasing
+
+Releases are published to Open VSX from GitHub Actions with [trusted publishing](https://github.com/eclipse-openvsx/openvsx/wiki/Trusted-Publishing), so no access token is stored.
+
+1. Update `CHANGELOG.md`.
+2. `npm version patch --no-git-tag-version`, then commit and merge to `main`.
+3. Tag the commit on `main` and push the tag:
+   ```sh
+   git tag v$(node -p "require('./package.json').version") && git push origin --tags
+   ```
+
+The `Publish` workflow checks that the tag is on `main` and matches `package.json`, publishes to Open VSX, and attaches the `.vsix` to a GitHub release.
+
 ## License
 
 [MIT](LICENSE)
