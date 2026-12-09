@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.1
+
+Bug fixes and test coverage.
+
+- Class names: hex escapes (`\31 `) and invalid code points are decoded per the CSS spec, and Sass module calls such as `math.div(...)` are no longer reported as classes.
+- Class access is recognised on member chains and optional chaining (`this.styles.foo`, `props.styles?.['foo']`), and on imports with a query suffix such as `./a.module.css?inline`.
+- CSS variables: `var()` fallbacks containing parentheses (`var(--x, rgb(0, 0, 0))`) resolve correctly, and `//` inside `url(...)` or strings is no longer treated as a comment.
+- `dark` / `light` theme detection matches whole words, so `.darkroom` no longer counts as dark. Sass `#{}` and Less `@{}` interpolations no longer break block parsing.
+- Variable index: `.pcss` files are indexed, edits are debounced, closing an unsaved buffer falls back to the file on disk, stylesheets outside the workspace (package or configured files) are watched for changes, and a settings change rebuilds without exposing a half-empty index.
+- CI runs the test suite.
+
 ## 0.1.0
 
 Initial release.
