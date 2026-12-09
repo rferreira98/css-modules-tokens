@@ -8,33 +8,58 @@ export interface IndexedVariable extends VariableDeclaration {
   text: string;
 }
 
-const STYLE_GLOB = "**/*.{css,scss,less}";
+const STYLE_GLOB = "**/*.{css,scss,less,pcss}";
 const SOURCE_GLOB = "**/*.{ts,tsx,js,jsx,mjs,cjs}";
 const EXCLUDE = "**/{node_modules,dist,build,out,.git}/**";
+// Mirrors EXCLUDE so file-watcher events skip the same folders as the initial scan.
+const EXCLUDED_PATH = /[\\/](?:node_modules|dist|build|out|\.git)[\\/]/;
 // Side-effect imports of package stylesheets, e.g. `import '@backstage/ui/css/styles.css'`.
 const PACKAGE_CSS_IMPORT =
   /(?:import\s*|require\(\s*)['"]([^'".][^'"]*\.(?:css|scss|less))['"]/g;
+const EDIT_DEBOUNCE_MS = 150;
+
+/** `//` comments exist in Sass/Less only. */
+const hasLineComments = (fsPath: string) => /\.(?:scss|sass|less)$/i.test(fsPath);
 
 export class VariableIndex implements vscode.Disposable {
-  private readonly byFile = new Map<string, IndexedVariable[]>();
+  private byFile = new Map<string, IndexedVariable[]>();
   private byName = new Map<string, IndexedVariable[]>();
   private readonly disposables: vscode.Disposable[] = [];
+  private readonly extraWatchers: vscode.Disposable[] = [];
+  private readonly pendingEdits = new Map<string, NodeJS.Timeout>();
   private ready: Promise<void> | undefined;
 
   constructor(private readonly log: vscode.OutputChannel) {
     const watcher = vscode.workspace.createFileSystemWatcher(STYLE_GLOB);
-    watcher.onDidChange((uri) => this.indexFile(uri));
-    watcher.onDidCreate((uri) => this.indexFile(uri));
+    const accept = (uri: vscode.Uri) =>
+      this.byFile.has(uri.toString()) || !EXCLUDED_PATH.test(uri.fsPath);
+    watcher.onDidChange((uri) => accept(uri) && this.indexFile(uri));
+    watcher.onDidCreate((uri) => accept(uri) && this.indexFile(uri));
     watcher.onDidDelete((uri) => this.remove(uri));
     this.disposables.push(
       watcher,
       vscode.workspace.onDidChangeTextDocument((e) => {
-        if (this.byFile.has(e.document.uri.toString())) {
-          this.set(e.document.uri, e.document.getText());
-        }
+        const key = e.document.uri.toString();
+        if (!this.byFile.has(key)) return;
+        // Re-parsing and rebuilding the name map on every keystroke is costly.
+        clearTimeout(this.pendingEdits.get(key));
+        this.pendingEdits.set(
+          key,
+          setTimeout(() => {
+            this.pendingEdits.delete(key);
+            this.set(e.document.uri, e.document.getText());
+          }, EDIT_DEBOUNCE_MS),
+        );
+      }),
+      // Unsaved edits are discarded when a buffer closes; fall back to disk.
+      vscode.workspace.onDidCloseTextDocument((doc) => {
+        const key = doc.uri.toString();
+        clearTimeout(this.pendingEdits.get(key));
+        this.pendingEdits.delete(key);
+        if (this.byFile.has(key)) this.indexFile(doc.uri);
       }),
       vscode.workspace.onDidChangeConfiguration((e) => {
-        if (e.affectsConfiguration("cssModulesTokens")) this.ready = undefined;
+        if (e.affectsConfiguration("cssModulesTokens")) this.rebuild();
       }),
     );
   }
@@ -44,6 +69,16 @@ export class VariableIndex implements vscode.Disposable {
       this.log.appendLine(`index failed: ${err}`);
     });
     return this.ready;
+  }
+
+  /** Rebuilds after the current build (if any) finishes, so builds never overlap. */
+  private rebuild(): void {
+    const previous = this.ready ?? Promise.resolve();
+    this.ready = previous.then(() =>
+      this.build().catch((err) => {
+        this.log.appendLine(`index failed: ${err}`);
+      }),
+    );
   }
 
   get(name: string): IndexedVariable[] | undefined {
@@ -56,23 +91,51 @@ export class VariableIndex implements vscode.Disposable {
 
   dispose(): void {
     this.disposables.forEach((d) => d.dispose());
+    this.extraWatchers.forEach((d) => d.dispose());
+    this.pendingEdits.forEach((t) => clearTimeout(t));
+    this.pendingEdits.clear();
   }
 
   private async build(): Promise<void> {
     const started = Date.now();
-    this.byFile.clear();
     const styles = await vscode.workspace.findFiles(STYLE_GLOB, EXCLUDE);
     const packages = await this.findPackageStylesheets();
     const extra = this.configuredFiles();
     const all = new Map<string, vscode.Uri>();
     for (const uri of [...styles, ...packages, ...extra]) all.set(uri.toString(), uri);
 
-    await Promise.all([...all.values()].map((uri) => this.indexFile(uri, false)));
+    // Build into a fresh map and swap, so providers never see a half-empty index.
+    const next = new Map<string, IndexedVariable[]>();
+    await Promise.all(
+      [...all.values()].map(async (uri) => {
+        const decls = await this.read(uri);
+        if (decls) next.set(uri.toString(), decls);
+      }),
+    );
+    this.byFile = next;
     this.rebuildNames();
+    this.watchOutsideWorkspace([...packages, ...extra]);
     this.log.appendLine(
       `indexed ${this.byName.size} variables from ${all.size} files ` +
         `(${packages.length} package stylesheets) in ${Date.now() - started}ms`,
     );
+  }
+
+  /** Package and configured stylesheets often live outside the workspace watcher's reach. */
+  private watchOutsideWorkspace(uris: vscode.Uri[]): void {
+    this.extraWatchers.splice(0).forEach((d) => d.dispose());
+    for (const uri of uris) {
+      const w = vscode.workspace.createFileSystemWatcher(
+        new vscode.RelativePattern(
+          vscode.Uri.file(path.dirname(uri.fsPath)),
+          path.basename(uri.fsPath),
+        ),
+      );
+      w.onDidChange(() => this.indexFile(uri));
+      w.onDidCreate(() => this.indexFile(uri));
+      w.onDidDelete(() => this.remove(uri));
+      this.extraWatchers.push(w);
+    }
   }
 
   private async findPackageStylesheets(): Promise<vscode.Uri[]> {
@@ -112,7 +175,8 @@ export class VariableIndex implements vscode.Disposable {
     );
   }
 
-  private async indexFile(uri: vscode.Uri, rebuild = true): Promise<void> {
+  /** Parses a file, preferring the editor buffer; undefined if unreadable. */
+  private async read(uri: vscode.Uri): Promise<IndexedVariable[] | undefined> {
     const open = vscode.workspace.textDocuments.find(
       (d) => d.uri.toString() === uri.toString(),
     );
@@ -120,19 +184,36 @@ export class VariableIndex implements vscode.Disposable {
       const text = open
         ? open.getText()
         : Buffer.from(await vscode.workspace.fs.readFile(uri)).toString("utf8");
-      this.set(uri, text, rebuild);
+      return parseVariables(text, hasLineComments(uri.fsPath)).map((d) => ({
+        ...d,
+        uri,
+        text,
+      }));
     } catch {
+      return undefined;
+    }
+  }
+
+  private async indexFile(uri: vscode.Uri): Promise<void> {
+    const decls = await this.read(uri);
+    if (decls) {
+      this.byFile.set(uri.toString(), decls);
+      this.rebuildNames();
+    } else {
       this.remove(uri);
     }
   }
 
-  private set(uri: vscode.Uri, text: string, rebuild = true): void {
-    const lineComments = !uri.fsPath.toLowerCase().endsWith(".css");
+  private set(uri: vscode.Uri, text: string): void {
     this.byFile.set(
       uri.toString(),
-      parseVariables(text, lineComments).map((d) => ({ ...d, uri, text })),
+      parseVariables(text, hasLineComments(uri.fsPath)).map((d) => ({
+        ...d,
+        uri,
+        text,
+      })),
     );
-    if (rebuild) this.rebuildNames();
+    this.rebuildNames();
   }
 
   private remove(uri: vscode.Uri): void {

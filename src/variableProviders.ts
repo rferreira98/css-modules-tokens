@@ -39,7 +39,8 @@ function themeValues(index: VariableIndex, decls: IndexedVariable[]): ThemeValue
   return values;
 }
 
-const cell = (s: string) => "`" + s.replace(/\|/g, "\\|").replace(/`/g, "'") + "`";
+const cell = (s: string) =>
+  s ? "`" + s.replace(/\|/g, "\\|").replace(/`/g, "'") + "`" : "";
 
 function hoverMarkdown(index: VariableIndex, name: string, decls: IndexedVariable[]) {
   const lookup = (n: string) => index.get(n);
@@ -88,7 +89,7 @@ export function registerVariableProviders(
         item.filterText = name;
         item.insertText = ctx.wrap ? `var(${name})` : name;
         item.detail =
-          (dark !== undefined ? `light: ${light}  ·  dark: ${dark}` : `${light}`) +
+          (dark !== undefined ? `light: ${light ?? ""}  ·  dark: ${dark}` : (light ?? "")) +
           `  —  ${path.basename(decls[0].uri.fsPath)}`;
         // A plain color string as documentation makes VS Code render a swatch.
         item.documentation = color ? light : hoverMarkdown(index, name, decls);

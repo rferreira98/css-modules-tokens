@@ -5,6 +5,7 @@ import {
   findAccessAt,
   findCompletionContext,
   findStyleImports,
+  stripQuery,
 } from "./sourceParser";
 import { VariableIndex } from "./variableIndex";
 import { registerVariableProviders } from "./variableProviders";
@@ -37,7 +38,7 @@ async function loadStyleFile(
 ): Promise<StyleFile | undefined> {
   if (!specifier.startsWith(".")) return undefined;
   const uri = vscode.Uri.file(
-    path.resolve(path.dirname(doc.uri.fsPath), specifier),
+    path.resolve(path.dirname(doc.uri.fsPath), stripQuery(specifier)),
   );
   try {
     // Prefer the editor buffer so unsaved edits are reflected.
