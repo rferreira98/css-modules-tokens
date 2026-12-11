@@ -82,6 +82,45 @@ export function parseVariables(
   return result;
 }
 
+export interface VarReference {
+  name: string;
+  /** Offset of the `--name` inside `var(`. */
+  offset: number;
+  hasFallback: boolean;
+}
+
+/** Every `var(--name` in a stylesheet, ignoring comments and strings. */
+export function findVarReferences(text: string, lineComments = false): VarReference[] {
+  const clean = blankOut(
+    blankOut(text, lineComments ? COMMENTS_AND_LINE : COMMENTS),
+    STRINGS,
+  );
+  const refs: VarReference[] = [];
+  for (const m of clean.matchAll(/var\(\s*(--[\w-]+)\s*([,)])/g)) {
+    refs.push({
+      name: m[1],
+      offset: m.index + m[0].indexOf(m[1]),
+      hasFallback: m[2] === ",",
+    });
+  }
+  return refs;
+}
+
+/** Names a stylesheet defines itself, through declarations or `@property`. */
+export function findDeclaredNames(text: string, lineComments = false): Set<string> {
+  const names = new Set(parseVariables(text, lineComments).map((d) => d.name));
+  const clean = blankOut(text, lineComments ? COMMENTS_AND_LINE : COMMENTS);
+  for (const m of clean.matchAll(/@property\s+(--[\w-]+)/g)) names.add(m[1]);
+  return names;
+}
+
+/** True when `name` equals a pattern, or starts with a pattern ending in `*`. */
+export function isIgnoredVariable(name: string, patterns: readonly string[]): boolean {
+  return patterns.some((p) =>
+    p.endsWith("*") ? name.startsWith(p.slice(0, -1)) : name === p,
+  );
+}
+
 const VAR_START = /var\(\s*(--[\w-]+)\s*(?=[,)])/g;
 
 /**

@@ -19,7 +19,7 @@ const PACKAGE_CSS_IMPORT =
 const EDIT_DEBOUNCE_MS = 150;
 
 /** `//` comments exist in Sass/Less only. */
-const hasLineComments = (fsPath: string) => /\.(?:scss|sass|less)$/i.test(fsPath);
+export const hasLineComments = (fsPath: string) => /\.(?:scss|sass|less)$/i.test(fsPath);
 
 export class VariableIndex implements vscode.Disposable {
   private byFile = new Map<string, IndexedVariable[]>();
@@ -28,6 +28,7 @@ export class VariableIndex implements vscode.Disposable {
   private readonly extraWatchers: vscode.Disposable[] = [];
   private readonly pendingEdits = new Map<string, NodeJS.Timeout>();
   private ready: Promise<void> | undefined;
+  private readonly listeners = new Set<() => void>();
 
   constructor(private readonly log: vscode.OutputChannel) {
     const watcher = vscode.workspace.createFileSystemWatcher(STYLE_GLOB);
@@ -59,7 +60,7 @@ export class VariableIndex implements vscode.Disposable {
         if (this.byFile.has(key)) this.indexFile(doc.uri);
       }),
       vscode.workspace.onDidChangeConfiguration((e) => {
-        if (e.affectsConfiguration("cssModulesTokens")) this.rebuild();
+        if (e.affectsConfiguration("cssModulesTokens.variableFiles")) this.rebuild();
       }),
     );
   }
@@ -81,6 +82,12 @@ export class VariableIndex implements vscode.Disposable {
     );
   }
 
+  /** Fires after the set of known variables may have changed. */
+  onDidChange(listener: () => void): vscode.Disposable {
+    this.listeners.add(listener);
+    return { dispose: () => this.listeners.delete(listener) };
+  }
+
   get(name: string): IndexedVariable[] | undefined {
     return this.byName.get(name);
   }
@@ -94,6 +101,7 @@ export class VariableIndex implements vscode.Disposable {
     this.extraWatchers.forEach((d) => d.dispose());
     this.pendingEdits.forEach((t) => clearTimeout(t));
     this.pendingEdits.clear();
+    this.listeners.clear();
   }
 
   private async build(): Promise<void> {
@@ -230,5 +238,6 @@ export class VariableIndex implements vscode.Disposable {
       }
     }
     this.byName = next;
+    this.listeners.forEach((listener) => listener());
   }
 }

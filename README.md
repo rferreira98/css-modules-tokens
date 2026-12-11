@@ -18,6 +18,7 @@ IntelliSense for CSS Modules classes and CSS custom properties (design tokens) i
 - **Go to definition** on `--variable` jumps to all of its declarations.
 - **Color swatches:** a color square and its hex, for each light and dark value (including `light-dark(a, b)`), with `var()` references resolved. Hovering a color literal (hex, `rgb()`, `hsl()`, `hwb()`, `oklab()`, `oklch()`, named colors) shows the same. Transparency is drawn over a checkerboard. VS Code's own color hover is left alone in plain CSS/SCSS/Less, so only `oklab`/`oklch` are added there, and everything in PostCSS mode.
 - Hover and go to definition also work on `'var(--x)'` strings in JS/TS.
+- **Undefined variable warnings:** a `var(--x)` with no fallback is underlined when no indexed stylesheet and no `@property` rule defines `--x`, so typos and renamed design tokens show up as you type. Hovering an unknown `var(--x)` explains it. Variables set at runtime, such as through inline styles, can be silenced with `cssModulesTokens.ignoreVariables`.
 
 ### Where variables come from
 
@@ -32,6 +33,8 @@ A declaration counts as `dark` or `light` when its enclosing selector or at-rule
 | Setting | Default | Description |
 | --- | --- | --- |
 | `cssModulesTokens.variableFiles` | `[]` | Extra stylesheets to read CSS variables from, relative to the workspace folder. |
+| `cssModulesTokens.warnOnUndefinedVariables` | `true` | Warn on `var(--x)` references without a fallback that no indexed stylesheet defines. |
+| `cssModulesTokens.ignoreVariables` | `[]` | Variable names never reported as undefined. A trailing `*` matches a prefix, for example `--runtime-*`. |
 
 ## Limitations
 

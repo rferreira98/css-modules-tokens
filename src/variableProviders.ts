@@ -11,20 +11,22 @@ import {
 } from "./color";
 import { offsetToPosition } from "./cssParser";
 import {
+  findDeclaredNames,
   findVarCompletionContext,
   findVariableAt,
+  isIgnoredVariable,
   isSwatchColor,
   pickForTheme,
   resolveValue,
   Theme,
 } from "./cssVariables";
-import { IndexedVariable, VariableIndex } from "./variableIndex";
+import { hasLineComments, IndexedVariable, VariableIndex } from "./variableIndex";
 
 const STYLE_LANGUAGES = new Set(["css", "scss", "sass", "less", "postcss"]);
 const STYLE_FILE = /\.(css|scss|sass|less|pcss)$/i;
 const BUILTIN_COLOR_LANGUAGES = new Set(["css", "scss", "less"]);
 
-const isStyleDocument = (doc: vscode.TextDocument) =>
+export const isStyleDocument = (doc: vscode.TextDocument) =>
   STYLE_LANGUAGES.has(doc.languageId) || STYLE_FILE.test(doc.uri.fsPath);
 
 function location(d: IndexedVariable): vscode.Location {
@@ -135,6 +137,36 @@ export function registerVariableProviders(
     );
   }
 
+  function undefinedHover(
+    doc: vscode.TextDocument,
+    line: string,
+    lineNumber: number,
+    hit: { name: string; start: number; end: number },
+  ) {
+    // Only `var(--x)` references; declarations and style-prop keys in TSX are left alone.
+    if (!/var\(\s*$/.test(line.slice(0, hit.start))) return undefined;
+    const ignored = vscode.workspace
+      .getConfiguration("cssModulesTokens")
+      .get<string[]>("ignoreVariables", []);
+    if (isIgnoredVariable(hit.name, ignored)) return undefined;
+    if (
+      isStyleDocument(doc) &&
+      findDeclaredNames(doc.getText(), hasLineComments(doc.uri.fsPath)).has(hit.name)
+    ) {
+      return undefined;
+    }
+    const usesFallback = /^\s*,/.test(line.slice(hit.end));
+    const md = new vscode.MarkdownString(
+      `**${hit.name}** isn't defined in any indexed stylesheet.` +
+        (usesFallback ? " The fallback value is used." : "") +
+        "\n\nCheck the name, or add the file to `cssModulesTokens.variableFiles`.",
+    );
+    return new vscode.Hover(
+      md,
+      new vscode.Range(lineNumber, hit.start, lineNumber, hit.end),
+    );
+  }
+
   const hover: vscode.HoverProvider = {
     async provideHover(doc, position) {
       const line = doc.lineAt(position.line).text;
@@ -142,7 +174,7 @@ export function registerVariableProviders(
       if (!hit) return colorHover(doc, line, position);
       await index.whenReady();
       const decls = index.get(hit.name);
-      if (!decls) return undefined;
+      if (!decls) return undefinedHover(doc, line, position.line, hit);
       return new vscode.Hover(
         hoverMarkdown(index, hit.name, decls),
         new vscode.Range(position.line, hit.start, position.line, hit.end),
