@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0
+
+- Warns on `var(--x)` references without a fallback that no indexed stylesheet or `@property` rule defines, so typos and renamed tokens are caught as you type.
+- Hovering an undefined `var(--x)` says so, instead of showing nothing.
+- New settings: `cssModulesTokens.warnOnUndefinedVariables` and `cssModulesTokens.ignoreVariables`.
+- Changing those settings no longer re-scans the workspace.
+
 ## 0.2.0
 
 - Hover shows the actual color. A variable lists its resolved value per theme as a color square and hex (including `light-dark()`), and color literals in stylesheets (hex, `rgb`, `hsl`, `hwb`, `oklab`, `oklch`, named) show the same. The variable hover is a compact list instead of a table.

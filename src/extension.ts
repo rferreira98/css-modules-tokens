@@ -7,6 +7,7 @@ import {
   findStyleImports,
   stripQuery,
 } from "./sourceParser";
+import { registerUndefinedVariableDiagnostics } from "./diagnostics";
 import { VariableIndex } from "./variableIndex";
 import { registerVariableProviders } from "./variableProviders";
 
@@ -69,6 +70,7 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     log,
     variables,
+    registerUndefinedVariableDiagnostics(variables),
     ...registerVariableProviders(variables, [...STYLE_SELECTOR, ...SELECTOR]),
   );
   const definitions: vscode.DefinitionProvider = {
