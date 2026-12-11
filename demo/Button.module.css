@@ -1,16 +1,84 @@
 /* .commented-out should never show up */
+:root {
+  --palette-gray-50: #f5f5f5;
+  --palette-gray-200: hsl(220 14% 90%);
+  --palette-gray-700: hsl(220 8% 24%);
+  --palette-gray-800: #262626;
+  --palette-ink: #1a1a1a;
+  --palette-navy: #101821;
+  --palette-blue-300: oklch(75% 0.15 260);
+  --palette-blue-600: oklch(55% 0.2 260);
+  --palette-line-light: rgb(0 0 0 / 12%);
+  --palette-line-dark: rgb(255 255 255 / 16%);
+  --palette-surface: #ffffff;
+}
+
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+  --button-bg: var(--palette-gray-50);
+  --button-bg-hover: var(--palette-gray-200);
+  --button-fg: var(--palette-ink);
+  --button-border: var(--palette-line-light);
+  --button-accent: var(--palette-blue-600);
+  --button-accent-fg: white;
+  --button-panel: var(--palette-surface);
+  --button-focus: var(--button-undefined, #e11d48);
+  --button-shadow: 0 1px 2px rgb(0 0 0 / 0.1);
+  --button-ring: light-dark(#1f5493, #9cc9ff);
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --palette-surface: #1b1b1b;
+  --button-bg: var(--palette-gray-800);
+  --button-bg-hover: var(--palette-gray-700);
+  --button-fg: var(--palette-gray-50);
+  --button-border: var(--palette-line-dark);
+  --button-accent: var(--palette-blue-300);
+  --button-accent-fg: var(--palette-navy);
+  --button-panel: var(--palette-surface);
+  --button-focus: var(--button-undefined, #fb7185);
+  --button-shadow: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --palette-surface: #1b1b1b;
+    --button-bg: var(--palette-gray-800);
+    --button-bg-hover: var(--palette-gray-700);
+    --button-fg: var(--palette-gray-50);
+    --button-border: var(--palette-line-dark);
+    --button-accent: var(--palette-blue-300);
+    --button-accent-fg: var(--palette-navy);
+    --button-panel: var(--palette-surface);
+    --button-shadow: none;
+  }
+}
+
 .button {
   padding: 4px;
-  background: url(icon.png);
+  background-color: var(--button-bg);
+  background-image: url(icon.png);
+  color: var(--button-fg);
+  border: 1px solid var(--button-border);
+  box-shadow: var(--button-shadow);
+  outline-color: var(--button-ring);
+}
+
+.button:hover {
+  background-color: var(--button-bg-hover);
 }
 
 .button.primary {
-  color: white;
+  background-color: var(--button-accent);
+  color: var(--button-accent-fg);
 }
 
 .my-btn:hover,
 .large {
   font-size: 1.25rem;
+  border-color: oklch(70% 0.1 30 / 40%);
 }
 
 @media (min-width: 640px) {

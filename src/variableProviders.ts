@@ -1,5 +1,14 @@
 import * as path from "node:path";
 import * as vscode from "vscode";
+import {
+  findColorAt,
+  isBuiltinHandled,
+  parseColor,
+  parseThemedColor,
+  Rgba,
+  swatchMarkdown,
+  toHex,
+} from "./color";
 import { offsetToPosition } from "./cssParser";
 import {
   findVarCompletionContext,
@@ -13,7 +22,10 @@ import { IndexedVariable, VariableIndex } from "./variableIndex";
 
 const STYLE_LANGUAGES = new Set(["css", "scss", "sass", "less", "postcss"]);
 const STYLE_FILE = /\.(css|scss|sass|less|pcss)$/i;
-const MAX_HOVER_ROWS = 8;
+const BUILTIN_COLOR_LANGUAGES = new Set(["css", "scss", "less"]);
+
+const isStyleDocument = (doc: vscode.TextDocument) =>
+  STYLE_LANGUAGES.has(doc.languageId) || STYLE_FILE.test(doc.uri.fsPath);
 
 function location(d: IndexedVariable): vscode.Location {
   const p = offsetToPosition(d.text, d.offset);
@@ -39,26 +51,31 @@ function themeValues(index: VariableIndex, decls: IndexedVariable[]): ThemeValue
   return values;
 }
 
-const cell = (s: string) =>
-  s ? "`" + s.replace(/\|/g, "\\|").replace(/`/g, "'") + "`" : "";
+const MAX_HOVER_LINES = 6;
 
 function hoverMarkdown(index: VariableIndex, name: string, decls: IndexedVariable[]) {
   const lookup = (n: string) => index.get(n);
-  const md = new vscode.MarkdownString(`**${name}**\n\n`);
-  md.appendMarkdown("| Theme | Value | Resolved | Where |\n|---|---|---|---|\n");
-  for (const d of decls.slice(0, MAX_HOVER_ROWS)) {
+  const lines = new Set<string>();
+  const add = (theme: string, value: Rgba | string) => {
+    const text =
+      typeof value === "string"
+        ? `\`${value}\``
+        : `${swatchMarkdown(value)} \`${toHex(value)}\``;
+    lines.add(theme === "default" ? text : `${text} · ${theme}`);
+  };
+  for (const d of decls) {
     const resolved = resolveValue(d.value, d.theme === "dark" ? "dark" : "light", lookup);
-    const where = d.context.at(-1) ?? "";
-    const line = offsetToPosition(d.text, d.offset).line + 1;
-    md.appendMarkdown(
-      `| ${d.theme} | ${cell(d.value)} | ${resolved === d.value ? "" : cell(resolved)} ` +
-        `| ${cell(where)} ${path.basename(d.uri.fsPath)}:${line} |\n`,
-    );
+    if (/^light-dark\(/i.test(resolved)) {
+      for (const t of ["light", "dark"] as const) {
+        const c = parseThemedColor(resolved, t);
+        if (c) add(t, c);
+      }
+    } else {
+      add(d.theme, parseColor(resolved) ?? resolved);
+    }
   }
-  if (decls.length > MAX_HOVER_ROWS) {
-    md.appendMarkdown(`\n_…and ${decls.length - MAX_HOVER_ROWS} more declarations_`);
-  }
-  return md;
+  const shown = [...lines].slice(0, MAX_HOVER_LINES);
+  return new vscode.MarkdownString(`**${name}**\n\n${shown.join("  \n")}`);
 }
 
 export function registerVariableProviders(
@@ -99,10 +116,30 @@ export function registerVariableProviders(
     },
   };
 
+  function colorHover(doc: vscode.TextDocument, line: string, position: vscode.Position) {
+    if (!isStyleDocument(doc)) return undefined;
+    const hit = findColorAt(line, position.character);
+    if (!hit) return undefined;
+    // The built-in CSS support already shows these; a second hover would duplicate it.
+    if (BUILTIN_COLOR_LANGUAGES.has(doc.languageId) && isBuiltinHandled(hit.value)) {
+      return undefined;
+    }
+    const color = parseColor(hit.value);
+    if (!color) return undefined;
+    const md = new vscode.MarkdownString(
+      `${swatchMarkdown(color)} \`${toHex(color)}\``,
+    );
+    return new vscode.Hover(
+      md,
+      new vscode.Range(position.line, hit.start, position.line, hit.end),
+    );
+  }
+
   const hover: vscode.HoverProvider = {
     async provideHover(doc, position) {
-      const hit = findVariableAt(doc.lineAt(position.line).text, position.character);
-      if (!hit) return undefined;
+      const line = doc.lineAt(position.line).text;
+      const hit = findVariableAt(line, position.character);
+      if (!hit) return colorHover(doc, line, position);
       await index.whenReady();
       const decls = index.get(hit.name);
       if (!decls) return undefined;

@@ -14,8 +14,9 @@ IntelliSense for CSS Modules classes and CSS custom properties (design tokens) i
 
 - **Autocomplete** inside `var(`, after a bare `--`, or in an empty value (`gap: |`). Outside `var(` the suggestion is inserted as `var(--name)`.
 - Each suggestion shows its **light and dark values**, for example `#000000 · #ffffff`, with nested `var()` references resolved.
-- **Hover** a `--variable` to see every declaration with its theme, selector and location.
+- **Hover** a `--variable` for its resolved value per theme: a color square and the hex for colors, the plain value otherwise. Identical values are shown once.
 - **Go to definition** on `--variable` jumps to all of its declarations.
+- **Color swatches:** a color square and its hex, for each light and dark value (including `light-dark(a, b)`), with `var()` references resolved. Hovering a color literal (hex, `rgb()`, `hsl()`, `hwb()`, `oklab()`, `oklch()`, named colors) shows the same. Transparency is drawn over a checkerboard. VS Code's own color hover is left alone in plain CSS/SCSS/Less, so only `oklab`/`oklch` are added there, and everything in PostCSS mode.
 - Hover and go to definition also work on `'var(--x)'` strings in JS/TS.
 
 ### Where variables come from

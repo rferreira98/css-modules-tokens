@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Hover shows the actual color. A variable lists its resolved value per theme as a color square and hex (including `light-dark()`), and color literals in stylesheets (hex, `rgb`, `hsl`, `hwb`, `oklab`, `oklch`, named) show the same. The variable hover is a compact list instead of a table.
+
 ## 0.1.1
 
 Bug fixes and test coverage.
