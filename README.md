@@ -50,16 +50,16 @@ Press F5 to launch an Extension Development Host on the `demo/` workspace. Run `
 
 ## Releasing
 
-Releases are published to Open VSX from GitHub Actions with [trusted publishing](https://github.com/eclipse-openvsx/openvsx/wiki/Trusted-Publishing), so no access token is stored.
-
-1. Update `CHANGELOG.md`.
-2. `npm version patch --no-git-tag-version`, then commit and merge to `main`.
+1. Update `CHANGELOG.md` and run `npm version <version> --no-git-tag-version`.
+2. Merge to `main` through a PR.
 3. Tag the commit on `main` and push the tag:
    ```sh
-   git tag v$(node -p "require('./package.json').version") && git push origin --tags
+   git tag -m "Release X.Y.Z" vX.Y.Z && git push origin vX.Y.Z
    ```
 
-The `Publish` workflow checks that the tag is on `main` and matches `package.json`, publishes to Open VSX, and attaches the `.vsix` to a GitHub release.
+The `Publish` workflow checks that the tag is on `main` and matches `package.json`, builds the `.vsix`, publishes it to Open VSX, and attaches it to a GitHub release. If the version is already on Open VSX, for example after publishing locally, the publish step is skipped and only the release is created.
+
+It authenticates with the `OVSX_PAT` repository secret when one is set. Otherwise it uses [trusted publishing](https://github.com/eclipse-openvsx/openvsx/wiki/Trusted-Publishing), which needs a trusted publisher registered on open-vsx.org for `rferreira98/css-modules-tokens`, workflow `publish.yml`, environment `publish`.
 
 ## License
 
