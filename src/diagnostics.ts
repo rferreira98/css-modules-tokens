@@ -1,7 +1,7 @@
 import * as vscode from "vscode";
 import { findDeclaredNames, findVarReferences, isIgnoredVariable } from "./cssVariables";
 import { isStyleDocument } from "./variableProviders";
-import { hasLineComments, VariableIndex } from "./variableIndex";
+import { hasLineComments, isExcludedPath, VariableIndex } from "./variableIndex";
 
 const DEBOUNCE_MS = 300;
 const CONFIG = "cssModulesTokens";
@@ -13,7 +13,11 @@ export function registerUndefinedVariableDiagnostics(index: VariableIndex): vsco
 
   async function refresh(doc: vscode.TextDocument): Promise<void> {
     const config = vscode.workspace.getConfiguration(CONFIG);
-    if (!config.get<boolean>("warnOnUndefinedVariables", true) || !isStyleDocument(doc)) {
+    if (
+      !config.get<boolean>("warnOnUndefinedVariables", true) ||
+      !isStyleDocument(doc) ||
+      isExcludedPath(doc.uri.fsPath)
+    ) {
       collection.delete(doc.uri);
       return;
     }

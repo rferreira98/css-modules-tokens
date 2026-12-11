@@ -20,7 +20,7 @@ import {
   resolveValue,
   Theme,
 } from "./cssVariables";
-import { hasLineComments, IndexedVariable, VariableIndex } from "./variableIndex";
+import { hasLineComments, IndexedVariable, isExcludedPath, VariableIndex } from "./variableIndex";
 
 const STYLE_LANGUAGES = new Set(["css", "scss", "sass", "less", "postcss"]);
 const STYLE_FILE = /\.(css|scss|sass|less|pcss)$/i;
@@ -145,6 +145,7 @@ export function registerVariableProviders(
   ) {
     // Only `var(--x)` references; declarations and style-prop keys in TSX are left alone.
     if (!/var\(\s*$/.test(line.slice(0, hit.start))) return undefined;
+    if (isExcludedPath(doc.uri.fsPath)) return undefined;
     const ignored = vscode.workspace
       .getConfiguration("cssModulesTokens")
       .get<string[]>("ignoreVariables", []);
