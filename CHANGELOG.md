@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1
+
+- Stylesheets under `node_modules`, `dist`, `build` and `out` are no longer checked for undefined variables, so opening a library stylesheet such as `@backstage/ui` no longer shows warnings for the runtime variables its components set (`--p`, `--gap`, `--width`, and so on).
+
 ## 0.3.0
 
 - Warns on `var(--x)` references without a fallback that no indexed stylesheet or `@property` rule defines, so typos and renamed tokens are caught as you type.

@@ -13,6 +13,9 @@ const SOURCE_GLOB = "**/*.{ts,tsx,js,jsx,mjs,cjs}";
 const EXCLUDE = "**/{node_modules,dist,build,out,.git}/**";
 // Mirrors EXCLUDE so file-watcher events skip the same folders as the initial scan.
 const EXCLUDED_PATH = /[\\/](?:node_modules|dist|build|out|\.git)[\\/]/;
+
+/** Dependency and generated files: indexed for their variables, but not checked. */
+export const isExcludedPath = (fsPath: string) => EXCLUDED_PATH.test(fsPath);
 // Side-effect imports of package stylesheets, e.g. `import '@backstage/ui/css/styles.css'`.
 const PACKAGE_CSS_IMPORT =
   /(?:import\s*|require\(\s*)['"]([^'".][^'"]*\.(?:css|scss|less))['"]/g;
@@ -33,7 +36,7 @@ export class VariableIndex implements vscode.Disposable {
   constructor(private readonly log: vscode.OutputChannel) {
     const watcher = vscode.workspace.createFileSystemWatcher(STYLE_GLOB);
     const accept = (uri: vscode.Uri) =>
-      this.byFile.has(uri.toString()) || !EXCLUDED_PATH.test(uri.fsPath);
+      this.byFile.has(uri.toString()) || !isExcludedPath(uri.fsPath);
     watcher.onDidChange((uri) => accept(uri) && this.indexFile(uri));
     watcher.onDidCreate((uri) => accept(uri) && this.indexFile(uri));
     watcher.onDidDelete((uri) => this.remove(uri));

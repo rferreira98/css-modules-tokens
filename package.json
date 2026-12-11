@@ -2,7 +2,7 @@
   "name": "css-modules-tokens",
   "displayName": "CSS Modules & Tokens",
   "description": "Go to definition and autocomplete for CSS Modules classes, plus CSS variable completion and hover with light/dark theme values.",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "publisher": "rferreira98",
   "license": "MIT",
   "icon": "images/icon.png",
